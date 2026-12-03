@@ -1,0 +1,22 @@
+{% extends "allianceauth/base-bs5.html" %}
+
+{% load i18n %}
+
+{% block page_title %}{% translate "RallyVox Reports" %}{% endblock page_title %}
+
+{% block header_nav_brand %}{% translate "RallyVox Reports" %}{% endblock header_nav_brand %}
+
+{% block content %}
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link {% if tab == 'activity' %}active{% endif %}" href="{% url 'aa_rallyvox:activity' %}">{% translate "Voice activity" %}</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'roster' %}active{% endif %}" href="{% url 'aa_rallyvox:roster' %}">{% translate "Channel roll call" %}</a></li>
+        {% if perms.aa_rallyvox.view_audit %}
+            <li class="nav-item"><a class="nav-link {% if tab == 'alts' %}active{% endif %}" href="{% url 'aa_rallyvox:alts' %}">{% translate "Shared devices" %}</a></li>
+        {% endif %}
+    </ul>
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% else %}
+        {% block report %}{% endblock report %}
+    {% endif %}
+{% endblock content %}

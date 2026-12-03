@@ -1,0 +1,25 @@
+{% extends "aa_rallyvox/base.html" %}
+
+{% load i18n %}
+
+{% block report %}
+    {% if missing_scope %}
+        <div class="alert alert-info">{% translate "The bot token needs the audit:read scope to show shared-device alerts. Create a token with audit:read in RallyVox and put it in RALLYVOX_BOT_TOKEN." %}</div>
+    {% else %}
+        <p class="text-muted">{% translate "Members of this community who used the same device. Device fingerprints are never shown." %}</p>
+        {% for group in groups %}
+            <div class="card mb-2">
+                <ul class="list-group list-group-flush">
+                    {% for member in group %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>{{ member.name }}{% if member.aa_main %} <span class="text-muted">({{ member.aa_main }})</span>{% endif %}</span>
+                            <span class="badge bg-secondary">{{ member.role }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% empty %}
+            <p>{% translate "No shared devices found." %}</p>
+        {% endfor %}
+    {% endif %}
+{% endblock report %}

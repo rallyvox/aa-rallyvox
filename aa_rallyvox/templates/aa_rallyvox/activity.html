@@ -1,0 +1,41 @@
+{% extends "aa_rallyvox/base.html" %}
+
+{% load i18n %}
+
+{% block report %}
+    <div class="mb-3">
+        {% if inactive %}
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'aa_rallyvox:activity' %}">{% translate "Show everyone" %}</a>
+        {% else %}
+            <a class="btn btn-outline-secondary btn-sm" href="?inactive=1">{% translate "Only members under 3 hours in the last 7 days" %}</a>
+        {% endif %}
+    </div>
+    <table class="table table-sm table-striped align-middle">
+        <thead>
+            <tr>
+                <th>{% translate "Voice name" %}</th>
+                <th>{% translate "Alliance Auth main" %}</th>
+                <th>{% translate "Role" %}</th>
+                <th>{% translate "Now" %}</th>
+                <th class="text-end">{% translate "Last 7 days (h)" %}</th>
+                <th class="text-end">{% translate "Total (h)" %}</th>
+                <th>{% translate "Active" %}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.aa_main }}</td>
+                    <td>{{ row.role }}</td>
+                    <td>{% if row.room_name %}{{ row.room_name }}{% elif row.online %}{% translate "Online" %}{% endif %}</td>
+                    <td class="text-end">{{ row.week_hours }}</td>
+                    <td class="text-end">{{ row.total_hours }}</td>
+                    <td>{% if row.active %}<span class="badge bg-success">{% translate "Active" %}</span>{% else %}<span class="badge bg-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted">{% translate "No members." %}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock report %}

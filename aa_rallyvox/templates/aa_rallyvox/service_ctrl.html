@@ -1,0 +1,26 @@
+{% extends "services/services_ctrl_base.html" %}
+
+{% load i18n %}
+
+{% block title %}
+    {{ service_name }}
+{% endblock %}
+
+{% block url %}
+    {% if service_url %}<a href="{{ service_url }}" target="_blank" rel="noopener">{{ service_url }}</a>{% endif %}
+{% endblock %}
+
+{% block controls %}
+    {% if not username %}
+        <a class="btn btn-warning" href="{% url urls.auth_activate %}" title="{% translate 'Activate' %}">
+            <i class="fa-solid fa-check fa-fw"></i>
+        </a>
+    {% else %}
+        <a class="btn btn-success" href="{% url urls.auth_activate %}" title="{% translate 'Open voice (new one-time sign-in link)' %}">
+            <i class="fa-solid fa-headset fa-fw"></i>
+        </a>
+        <a class="btn btn-danger" href="{% url urls.auth_deactivate %}" title="{% translate 'Deactivate' %}">
+            <i class="fa-solid fa-xmark fa-fw"></i>
+        </a>
+    {% endif %}
+{% endblock %}

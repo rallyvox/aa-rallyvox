@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aa-rallyvox"
+dynamic = ["version"]
+description = "RallyVox voice service for Alliance Auth 4 and 5: one-click voice access, role and access-group sync, blacklist bans and director reports."
+readme = "README.md"
+license = { text = "GPL-2.0-or-later" }
+authors = [{ name = "RallyVox", email = "noreply@rallyvox.app" }]
+requires-python = ">=3.10"
+dependencies = [
+    "allianceauth>=4.0,<6",
+    "requests>=2.9.1",
+]
+classifiers = [
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.2",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Conferencing",
+]
+keywords = ["allianceauth", "eveonline", "voice", "rallyvox"]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "pytest-django>=4.5", "requests-mock>=1.9", "fakeredis>=2.20", "allianceauth-blacklist>=0.1"]
+
+[project.urls]
+Homepage = "https://rallyvox.app"
+Source = "https://github.com/rallyvox/aa-rallyvox"
+Tracker = "https://github.com/rallyvox/aa-rallyvox/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "aa_rallyvox.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["aa_rallyvox*"]
+
+[tool.setuptools.package-data]
+aa_rallyvox = ["templates/aa_rallyvox/*.html"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+testpaths = ["tests"]

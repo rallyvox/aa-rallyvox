@@ -1,0 +1,31 @@
+{% extends "aa_rallyvox/base.html" %}
+
+{% load i18n %}
+
+{% block report %}
+    <form class="row g-2 align-items-center mb-3" method="get">
+        <div class="col-auto">
+            <select class="form-select" name="room" aria-label="{% translate 'Channel' %}">
+                <option value="">{% translate "Choose a channel" %}</option>
+                {% for item in rooms %}
+                    <option value="{{ item.id }}" {% if item.id == room %}selected{% endif %}>{{ item.num }} · {{ item.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-primary" type="submit">{% translate "Take roll call" %}</button></div>
+        {% if room %}
+            <div class="col-auto"><a class="btn btn-outline-secondary" href="?room={{ room|urlencode }}&format=csv">{% translate "Export CSV" %}</a></div>
+        {% endif %}
+    </form>
+    {% if room %}
+        <p class="text-muted">{% blocktranslate count counter=rows|length %}{{ counter }} member in this channel right now.{% plural %}{{ counter }} members in this channel right now.{% endblocktranslate %}</p>
+        <table class="table table-sm table-striped">
+            <thead><tr><th>{% translate "Voice name" %}</th><th>{% translate "Main character" %}</th><th>{% translate "Corp" %}</th><th>{% translate "Role" %}</th></tr></thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr><td>{{ row.name }}</td><td>{{ row.character }}</td><td>{{ row.ticker }}</td><td>{{ row.role }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock report %}
