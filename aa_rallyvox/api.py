@@ -93,7 +93,7 @@ class RallyVoxClient:
         return self.request("GET", "/bans")["bans"]
 
     def ban_character(self, character_id, name, reason):
-        return self.request("POST", "/bans", {"provider": "eve", "externalId": str(character_id), "name": name[:24], "reason": reason[:80]})
+        return self.request("POST", "/bans", {"provider": "eve", "externalId": str(character_id), "name": name[:128], "reason": reason[:80]})
 
     def alts(self):
         return self.request("GET", "/alts")["groups"]

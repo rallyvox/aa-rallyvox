@@ -22,6 +22,8 @@ class RallyVoxUser(AbstractServiceModel):
     # 激活时的主角色 ID:失权时账号可能已没有主角色,降级 / 移出仍要按它找到成员
     character_id = models.BigIntegerField()
     activated_at = models.DateTimeField(auto_now_add=True)
+    # 玩家自填的外号(昵称格式里的 {alias});空串表示没填
+    alias = models.CharField(_("alias"), max_length=32, blank=True, default="")
 
     class Meta:
         verbose_name = _("RallyVox user")

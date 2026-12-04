@@ -75,7 +75,7 @@ Docker 部署:把 `git+https://github.com/rallyvox/aa-rallyvox.git`(上架后改
 | --- | --- | --- |
 | `RALLYVOX_BASE_URL` | – | RallyVox 社区地址 |
 | `RALLYVOX_BOT_TOKEN` | – | 第 1 步创建的令牌 |
-| `RALLYVOX_NICKNAME_FORMAT` | `[{corp_ticker}] {main_name}` | 还可用 `{corp_name}`、`{alliance_ticker}`、`{alliance_name}`、`{alliance_or_corp_ticker}`、`{username}`;RallyVox 会截到 24 个字符。**Admin → Services → Name formats** 里给服务 `rallyvox` 按状态配的格式优先 |
+| `RALLYVOX_NICKNAME_FORMAT` | `[{corp_ticker}] {main_name}` | 还可用 `{corp_name}`、`{alliance_ticker}`、`{alliance_name}`、`{alliance_or_corp_ticker}`、`{username}`、`{alias}`;RallyVox 会截到 128 个字符。典型写法 `【{corp_name}】{main_name}/{alias}`:生效的格式里用了 `{alias}` 后,已激活成员的 RallyVox 服务卡片上会多出 **Set alias** 按钮(选填,最长 32 个字),保存后语音昵称立即更新;没填外号的人,外号连同旁边的分隔符一起省略。**Admin → Services → Name formats** 里给服务 `rallyvox` 按状态配的格式优先 |
 | `RALLYVOX_ROLE_MAP` | `[]` | 写在配置文件里的静态映射规则,见下文 |
 | `RALLYVOX_KICK_ON_REVOKE` | `kick` | 成员失去权限时:`kick`(踢出)、`demote_guest`(留作游客并清空权限组)或 `ban`(踢出并拉黑) |
 

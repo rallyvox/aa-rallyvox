@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
+from . import core, tasks
 from .api import RallyVoxClient, RallyVoxError
 from .models import RallyVoxUser, RoleMapRule
 
@@ -58,9 +59,15 @@ class RoleMapRuleAdmin(admin.ModelAdmin):
 
 @admin.register(RallyVoxUser)
 class RallyVoxUserAdmin(admin.ModelAdmin):
-    list_display = ("user", "member_id", "character_id", "activated_at")
-    search_fields = ("user__username", "member_id", "character_id")
+    list_display = ("user", "alias", "member_id", "character_id", "activated_at")
+    search_fields = ("user__username", "alias", "member_id", "character_id")
     readonly_fields = ("user", "member_id", "character_id", "activated_at")
 
     def has_add_permission(self, request):
         return False
+
+    def save_model(self, request, obj, form, change):
+        """管理员在这里改了某人的外号:排一次单人同步,语音昵称随即更新。"""
+        obj.alias = core.clean_alias(obj.alias)
+        super().save_model(request, obj, form, change)
+        tasks.update_user.delay(obj.user.pk)

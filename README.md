@@ -75,7 +75,7 @@ Docker installs: add `git+https://github.com/rallyvox/aa-rallyvox.git` (later `a
 | --- | --- | --- |
 | `RALLYVOX_BASE_URL` | – | Address of your RallyVox community |
 | `RALLYVOX_BOT_TOKEN` | – | The bot token from step 1 |
-| `RALLYVOX_NICKNAME_FORMAT` | `[{corp_ticker}] {main_name}` | Also available: `{corp_name}`, `{alliance_ticker}`, `{alliance_name}`, `{alliance_or_corp_ticker}`, `{username}`. RallyVox cuts names to 24 characters. A per-state format under **Admin → Services → Name formats** (service `rallyvox`) takes precedence |
+| `RALLYVOX_NICKNAME_FORMAT` | `[{corp_ticker}] {main_name}` | Also available: `{corp_name}`, `{alliance_ticker}`, `{alliance_name}`, `{alliance_or_corp_ticker}`, `{username}`, `{alias}`. RallyVox cuts names to 128 characters. A typical format is `【{corp_name}】{main_name}/{alias}`: once the format in effect uses `{alias}`, activated members get a **Set alias** button on their RallyVox service card (up to 32 characters, optional); saving it updates the voice nickname right away. When a member has no alias, the alias and the separator next to it are dropped. A per-state format under **Admin → Services → Name formats** (service `rallyvox`) takes precedence |
 | `RALLYVOX_ROLE_MAP` | `[]` | Static mapping rules, see below |
 | `RALLYVOX_KICK_ON_REVOKE` | `kick` | What happens when a member loses access: `kick`, `demote_guest` (stays as guest, all access groups removed) or `ban` |
 

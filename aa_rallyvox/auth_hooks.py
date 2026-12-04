@@ -6,7 +6,7 @@ from allianceauth.menu.hooks import MenuItemHook
 from allianceauth.notifications import notify
 from allianceauth.services.hooks import ServicesHook, get_extension_logger
 
-from . import app_settings, tasks
+from . import app_settings, core, tasks
 from .api import RallyVoxError
 from .models import RallyVoxUser
 from .urls import urlpatterns
@@ -67,12 +67,18 @@ class RallyVoxService(ServicesHook):
         urls = self.Urls()
         urls.auth_activate = "aa_rallyvox:activate"
         urls.auth_deactivate = "aa_rallyvox:deactivate"
-        main = request.user.profile.main_character
+        active = self.has_account(request.user)
+        # 昵称格式里用了 {alias} 的已激活账号,卡片上多一个「Set alias」按钮
+        alias_enabled = active and core.uses_alias(request.user)
+        if alias_enabled:
+            urls.auth_alias = "aa_rallyvox:alias"
         return render_to_string(self.service_ctrl_template, {
             "service_name": self.title,
             "urls": urls,
             "service_url": app_settings.base_url(),
-            "username": main.character_name if main and self.has_account(request.user) else "",
+            # 已激活时显示当前生效的语音昵称
+            "username": core.nickname(request.user) if active else "",
+            "alias_enabled": alias_enabled,
         }, request=request)
 
 

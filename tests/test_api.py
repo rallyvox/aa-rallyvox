@@ -58,7 +58,10 @@ def test_delete_and_ban_requests(http):
     api.delete_member("m1")
     api.delete_member("m1", ban=True, reason="r" * 100)
     api.ban_character(9001, "A very long character name over 24", "spy")
-    plain, banned, pre = http.request_history
+    api.ban_character(9002, "长" * 140, "spy")
+    plain, banned, pre, long = http.request_history
     assert plain.qs == {}
     assert banned.qs["ban"] == ["1"] and len(banned.qs["reason"][0]) == 80
-    assert pre.json() == {"provider": "eve", "externalId": "9001", "name": "A very long character na", "reason": "spy"}
+    assert pre.json() == {"provider": "eve", "externalId": "9001", "name": "A very long character name over 24", "reason": "spy"}
+    # 名称与 RallyVox 的昵称上限一致:超过 128 个字才截断
+    assert long.json()["name"] == "长" * 128

@@ -1,0 +1,30 @@
+{% extends "allianceauth/base-bs5.html" %}
+
+{% load i18n %}
+
+{% block page_title %}{% translate "RallyVox alias" %}{% endblock page_title %}
+
+{% block header_nav_brand %}{% translate "RallyVox alias" %}{% endblock header_nav_brand %}
+
+{% block content %}
+    <div class="row">
+        <div class="col-md-8 col-lg-6">
+            <div class="card">
+                <div class="card-body">
+                    <p class="text-muted mb-1">{% translate "Current voice nickname" %}</p>
+                    <p class="lead text-break">{{ nickname }}</p>
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label" for="rallyvox-alias">{% translate "Alias (optional)" %}</label>
+                            <input class="form-control" id="rallyvox-alias" name="alias" type="text" value="{{ alias }}" maxlength="{{ limit }}" autocomplete="off">
+                            <div class="form-text">{% translate "Saving syncs it to RallyVox right away; no need to reconnect voice. Save it empty to remove your alias." %}</div>
+                        </div>
+                        <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+                        <a class="btn btn-secondary" href="{% url 'services:services' %}">{% translate "Back" %}</a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock content %}

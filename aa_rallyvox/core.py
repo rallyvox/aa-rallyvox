@@ -1,4 +1,5 @@
 """把 AA 账号换算成 RallyVox 同步请求:马甲 / 权限组映射、主小号身份、昵称、黑名单判断。不发任何网络请求。"""
+import re
 from string import Formatter
 
 from django.apps import apps
@@ -7,9 +8,20 @@ from django.db.models import Q
 from allianceauth.services.hooks import NameFormatter
 
 from . import app_settings
-from .models import ROLE_LADDER, RoleMapRule
+from .models import ROLE_LADDER, RallyVoxUser, RoleMapRule
 
 MAX_IDENTITIES = 20
+# RallyVox 昵称上限(服务端同样按 128 字截断)与自填外号的上限
+NAME_LIMIT = 128
+ALIAS_LIMIT = 32
+# 没填外号时,连同包着 {alias} 的括号或紧挨着它的分隔符(/ - | · ~)一起去掉,免得出现「名字 ()」「名字/」
+EMPTY_ALIAS = (
+    re.compile(r"[\[(（【<]\s*\{alias\}\s*[\])）】>]"),
+    re.compile(r"\s*[/\-|·~／｜—–]+\s*\{alias\}"),
+    re.compile(r"\{alias\}\s*[/\-|·~／｜—–]+\s*"),
+    # 夹在中间的 {alias}:两边的空格并成一个
+    re.compile(r"\s*\{alias\}\s*"),
+)
 
 
 def rules():
@@ -64,13 +76,34 @@ def identities(user):
     return [identity(main, True)] + [identity(character, False) for character in alts[:MAX_IDENTITIES - 1]]
 
 
-def nickname(user):
-    """昵称模板默认 [{corp_ticker}] {main_name};AA 后台「Name Formats」里给本服务配的按状态格式优先。"""
+def name_formatter(user):
+    """这个账号当前生效的昵称格式:AA 后台「Name Formats」里给本服务按状态配的优先,否则是 RALLYVOX_NICKNAME_FORMAT。"""
     from .auth_hooks import RallyVoxService
-    formatter = NameFormatter(RallyVoxService(), user)
+    return NameFormatter(RallyVoxService(), user)
+
+
+def uses_alias(user):
+    """当前生效的昵称格式里用了 {alias}:服务卡片据此显示「Set alias」按钮。"""
+    return "{alias}" in name_formatter(user).string_formatter
+
+
+def clean_alias(value):
+    """玩家提交的外号:控制字符与连续空白收成一个空格,去掉首尾空白,最长 32 个字。"""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\s]+", " ", value).strip()[:ALIAS_LIMIT]
+
+
+def nickname(user):
+    """昵称模板默认 [{corp_ticker}] {main_name},可用 {alias}(玩家激活后自填的外号);AA 后台「Name Formats」里给本服务配的按状态格式优先。最长 128 个字。"""
+    formatter = name_formatter(user)
     data = formatter.get_format_data()
     data["main_name"] = data["character_name"]
-    return Formatter().vformat(formatter.string_formatter, args=[], kwargs=data).strip()
+    data["alias"] = RallyVoxUser.objects.filter(user=user).values_list("alias", flat=True).first() or ""
+    template = formatter.string_formatter
+    if not data["alias"]:
+        for pattern in EMPTY_ALIAS[:3]:
+            template = pattern.sub("", template)
+        template = EMPTY_ALIAS[3].sub(" ", template)
+    return Formatter().vformat(template, args=[], kwargs=data).strip()[:NAME_LIMIT]
 
 
 def payload(user, all_rules):

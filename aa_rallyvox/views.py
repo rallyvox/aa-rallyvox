@@ -8,9 +8,10 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 
+from . import core
 from .api import RallyVoxClient, RallyVoxError
 from .models import RallyVoxUser
-from .tasks import ACCESS_PERM, activate as activate_user
+from .tasks import ACCESS_PERM, activate as activate_user, sync_user
 
 ERRORS = {
     "err.botProtectedRole": _("You are an owner or admin in RallyVox. Sign in there with your username and password."),
@@ -50,6 +51,28 @@ def deactivate(request):
         messages.success(request, _("Deactivated RallyVox account."))
     else:
         messages.error(request, _("An error occurred while processing your RallyVox account."))
+    return redirect("services:services")
+
+
+@login_required
+@permission_required(ACCESS_PERM)
+def alias(request):
+    """自填外号(昵称格式里的 {alias}):保存后当场同步,语音昵称立即更新;留空保存即移除外号。"""
+    service_user = RallyVoxUser.objects.filter(user=request.user).first()
+    if service_user is None:
+        messages.warning(request, _("Activate your RallyVox account before setting an alias."))
+        return redirect("services:services")
+    if request.method != "POST":
+        return render(request, "aa_rallyvox/alias.html", {"alias": service_user.alias, "nickname": core.nickname(request.user), "limit": core.ALIAS_LIMIT})
+    service_user.alias = core.clean_alias(request.POST.get("alias", ""))
+    service_user.save(update_fields=["alias"])
+    try:
+        sync_user(request.user)
+    except RallyVoxError as error:
+        # 外号已存下,下一次同步(改组、全团定时同步)会带上
+        messages.error(request, _("Your alias was saved, but RallyVox could not be updated right now. It will be applied on the next sync. (%(error)s)") % {"error": error_text(error)})
+    else:
+        messages.success(request, _("Alias saved. Your RallyVox nickname has been updated."))
     return redirect("services:services")
 
 

@@ -19,6 +19,11 @@
         <a class="btn btn-success" href="{% url urls.auth_activate %}" title="{% translate 'Open voice (new one-time sign-in link)' %}">
             <i class="fa-solid fa-headset fa-fw"></i>
         </a>
+        {% if alias_enabled %}
+            <a class="btn btn-primary" href="{% url urls.auth_alias %}" title="{% translate 'Set alias' %}">
+                <i class="fa-solid fa-pen-to-square fa-fw"></i>
+            </a>
+        {% endif %}
         <a class="btn btn-danger" href="{% url urls.auth_deactivate %}" title="{% translate 'Deactivate' %}">
             <i class="fa-solid fa-xmark fa-fw"></i>
         </a>
