@@ -78,6 +78,7 @@ Docker installs: add `git+https://github.com/rallyvox/aa-rallyvox.git` (later `a
 | `RALLYVOX_NICKNAME_FORMAT` | `[{corp_ticker}] {main_name}` | Also available: `{corp_name}`, `{alliance_ticker}`, `{alliance_name}`, `{alliance_or_corp_ticker}`, `{username}`, `{alias}`. RallyVox cuts names to 128 characters. A typical format is `【{corp_name}】{main_name}/{alias}`: once the format in effect uses `{alias}`, activated members get a **Set alias** button on their RallyVox service card (up to 32 characters, optional); saving it updates the voice nickname right away. When a member has no alias, the alias and the separator next to it are dropped. A per-state format under **Admin → Services → Name formats** (service `rallyvox`) takes precedence |
 | `RALLYVOX_ROLE_MAP` | `[]` | Static mapping rules, see below |
 | `RALLYVOX_KICK_ON_REVOKE` | `kick` | What happens when a member loses access: `kick`, `demote_guest` (stays as guest, all access groups removed) or `ban` |
+| `RALLYVOX_REMOVAL_GUARD` | `20` | Removal guard for the full sync, in percent (integer 0–100). If more than this share of linked members (and more than 5 people) would lose access in one run, which usually means an ESI outage or a permission change by mistake, nobody is demoted, kicked or banned in that run and an error is logged; everyone else is still synced. Only members linked to Alliance Auth count. `0` turns it off |
 
 ### Permissions
 
@@ -105,6 +106,8 @@ RALLYVOX_ROLE_MAP = [
 ]
 ```
 
+Before each sync the plugin checks `ca` and `ca2` rules against the current channels. If the channel was deleted, or a `ca` rule points at a second-level channel (or a `ca2` rule at a top-level one), that rule gives no role, its access groups still apply, and a warning is logged: the member gets their next role (or `member`) instead of the whole sync being rejected. Access group ids in the rules are checked the same way: a group deleted in RallyVox is left out (with a warning) and the other groups and roles still sync. Fix or remove the rule.
+
 ### Schedule the full sync
 
 Group and state changes sync the affected member right away. Add a periodic full sync to `local.py` as a safety net:
@@ -116,7 +119,7 @@ CELERYBEAT_SCHEDULE["aa_rallyvox_update_all_groups"] = {
 }
 ```
 
-Each run sends 100 members per request. Members who lost access are demoted in the same request; in `kick` and `ban` mode up to 40 of them are then removed per run, the rest on the next run.
+Each run sends 100 members per request. Members who lost access are demoted in the same request; in `kick` and `ban` mode up to 40 of them are then removed per run, the rest on the next run. When more of them than `RALLYVOX_REMOVAL_GUARD` allows lost access at once, the run leaves them all as they are (see the setting above). Removals triggered by a single member's group or state change are not subject to the guard.
 
 ### Blacklist
 
@@ -157,6 +160,9 @@ This plugin is a separate service and does not change any other service. A low-r
 | A member sees the *owner or admin* message | Their RallyVox account is protected. They sign in to RallyVox directly |
 | A member sees the *other communities* message | Their RallyVox account also belongs to other communities on the same server, so the API may not issue a sign-in link. They sign in with their own password |
 | Access group checkboxes are empty in the admin | The admin could not load `/api/v1/meta`; the error is shown under the field |
+| The log says *RallyVox removal guard: … would lose access in this run* | Too many members lost access at once. Check ESI and your permissions; if the change is intended, raise or turn off `RALLYVOX_REMOVAL_GUARD` and let the next full sync run |
+| The log says *RallyVox role mapping ca → … no longer matches a channel* | The channel of that rule was deleted or is at the wrong level. Fix or remove the rule |
+| The log says *RallyVox role mapping refers to access group …, which no longer exists* | That access group was deleted in RallyVox. Remove it from the rule |
 
 Errors are written to the `extensions` log of Alliance Auth.
 

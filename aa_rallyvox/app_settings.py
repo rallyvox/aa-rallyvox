@@ -26,3 +26,11 @@ def kick_mode():
     if mode not in KICK_MODES:
         raise ValueError(f"RALLYVOX_KICK_ON_REVOKE must be one of {KICK_MODES}, got {mode!r}")
     return mode
+
+
+def removal_guard():
+    """移出熔断的百分比(0–100,默认 20;0 表示关闭),见 tasks.update_all_groups。"""
+    guard = getattr(settings, "RALLYVOX_REMOVAL_GUARD", 20)
+    if not isinstance(guard, int) or not 0 <= guard <= 100:
+        raise ValueError(f"RALLYVOX_REMOVAL_GUARD must be an integer from 0 to 100, got {guard!r}")
+    return guard

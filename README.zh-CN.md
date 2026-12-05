@@ -78,6 +78,7 @@ Docker 部署:把 `git+https://github.com/rallyvox/aa-rallyvox.git`(上架后改
 | `RALLYVOX_NICKNAME_FORMAT` | `[{corp_ticker}] {main_name}` | 还可用 `{corp_name}`、`{alliance_ticker}`、`{alliance_name}`、`{alliance_or_corp_ticker}`、`{username}`、`{alias}`;RallyVox 会截到 128 个字符。典型写法 `【{corp_name}】{main_name}/{alias}`:生效的格式里用了 `{alias}` 后,已激活成员的 RallyVox 服务卡片上会多出 **Set alias** 按钮(选填,最长 32 个字),保存后语音昵称立即更新;没填外号的人,外号连同旁边的分隔符一起省略。**Admin → Services → Name formats** 里给服务 `rallyvox` 按状态配的格式优先 |
 | `RALLYVOX_ROLE_MAP` | `[]` | 写在配置文件里的静态映射规则,见下文 |
 | `RALLYVOX_KICK_ON_REVOKE` | `kick` | 成员失去权限时:`kick`(踢出)、`demote_guest`(留作游客并清空权限组)或 `ban`(踢出并拉黑) |
+| `RALLYVOX_REMOVAL_GUARD` | `20` | 全团同步的移出熔断百分比(0–100 的整数)。一轮里要失去权限的人超过已关联成员的这个比例(且多于 5 人)时,多半是 ESI 故障或权限被误改:这一轮不降级、不踢出、不拉黑任何人,并记一条错误日志;其余成员照常同步。只按已关联 Alliance Auth 的成员计算。设 `0` 关闭 |
 
 ### 权限
 
@@ -105,6 +106,8 @@ RALLYVOX_ROLE_MAP = [
 ]
 ```
 
+每次同步前,插件会对照当前频道核对 `ca` 与 `ca2` 规则:频道已删除,或 `ca` 规则指向了二级频道(`ca2` 规则指向了顶级频道)时,这条规则不给马甲、权限组照给,并记一条警告——成员取其余命中规则的马甲(都没有时为 `member`),整条同步不再被拒绝。规则里的权限组 id 同样核对:已在 RallyVox 删除的组跳过并记警告,其余组与马甲照常同步。请改正或删掉这条规则。
+
 ### 定时全团同步
 
 成员的组或状态变化时会立即同步本人。另在 `local.py` 里加一条定时全团同步兜底:
@@ -116,7 +119,7 @@ CELERYBEAT_SCHEDULE["aa_rallyvox_update_all_groups"] = {
 }
 ```
 
-每轮 100 人一个请求。失去权限的成员在同一个请求里先降为游客;`kick` / `ban` 模式下每轮再最多移出 40 人,其余留到下一轮。
+每轮 100 人一个请求。失去权限的成员在同一个请求里先降为游客;`kick` / `ban` 模式下每轮再最多移出 40 人,其余留到下一轮。同时失去权限的人超过 `RALLYVOX_REMOVAL_GUARD` 允许的比例时,这一轮对他们原样不动(见上方配置项)。单个成员的组或状态变化触发的即时处置不受熔断限制。
 
 ### 黑名单
 
@@ -157,6 +160,9 @@ python manage.py rallyvox_preban_blacklist
 | 成员看到 *owner or admin* 提示 | 他在 RallyVox 是受保护身份,直接登录 RallyVox |
 | 成员看到 *other communities* 提示 | 他的 RallyVox 账号还加入了同一服务器上的其他社区,接口不能为其签发登录链接,用自己的账号密码登录 |
 | 后台权限组复选框是空的 | 后台读不到 `/api/v1/meta`,错误原因显示在该字段下方 |
+| 日志出现 *RallyVox removal guard: … would lose access in this run* | 同时失去权限的人太多。先查 ESI 与权限设置;确属有意调整,就调高或关闭 `RALLYVOX_REMOVAL_GUARD`,等下一轮全团同步 |
+| 日志出现 *RallyVox role mapping ca → … no longer matches a channel* | 这条规则对应的频道已删除或层级不符,改正或删掉规则 |
+| 日志出现 *RallyVox role mapping refers to access group …, which no longer exists* | 这个权限组已在 RallyVox 里删除,从规则里去掉它 |
 
 错误写入 Alliance Auth 的 `extensions` 日志。
 

@@ -53,6 +53,20 @@ def resolve(all_rules, group_names, state_name):
     return role, (best["scope"] if role in ("ca", "ca2") else None), groups
 
 
+def drop_stale(all_rules, meta):
+    """对照 /meta 修正映射规则:管辖频道已删除或层级不符(ca 须为顶级频道、ca2 须为二级频道)的规则改成「没给马甲」
+    (权限组照旧,马甲回落到其余命中规则或 member);已删除的权限组 id 从规则里剔除,其余组照旧。
+    返回 (改好的规则, 管辖失效的规则, 已删除的权限组 id)。"""
+    parents = {room["id"]: room["parent"] for room in meta["rooms"]}
+    known = {group["id"] for group in meta["groups"]}
+    stale = [rule for rule in all_rules if rule["role"] in ("ca", "ca2")
+             and (rule["scope"] not in parents or (rule["role"] == "ca") != (parents[rule["scope"]] is None))]
+    gone = list(dict.fromkeys(group for rule in all_rules for group in rule["groups"] if group not in known))
+    fixed = [{**rule, **({"role": "", "scope": ""} if rule in stale else {}), "groups": [group for group in rule["groups"] if group in known]}
+             for rule in all_rules]
+    return fixed, stale, gone
+
+
 def identity(character, main):
     return {
         "provider": "eve",

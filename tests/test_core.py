@@ -29,6 +29,45 @@ def test_resolve_takes_highest_role_and_merges_groups():
     assert core.resolve(rules, [], "Guest") == ("member", None, [])
 
 
+META = {"rooms": [{"id": "r-hall", "parent": None}, {"id": "r-fleet", "parent": None}, {"id": "r-wing", "parent": "r-fleet"}],
+        "groups": [{"id": "g-old", "name": "Old"}, {"id": "g-supers", "name": "Supers"}]}
+
+
+def test_stale_channel_rules_lose_only_their_role():
+    rules = [
+        rule(groups=["FC"], role="ca", scope="r-fleet"),
+        rule(groups=["Old FC"], role="ca", scope="r-gone", rv_groups=["g-old"]),  # 频道已删除
+        rule(groups=["Wing FC"], role="ca", scope="r-wing"),                     # ca 指向二级频道
+        rule(groups=["Hall"], role="ca2", scope="r-hall"),                       # ca2 指向顶级频道
+        rule(groups=["Wing"], role="ca2", scope="r-wing"),
+        rule(groups=["Typo"], role="ca", scope=""),                              # local.py 里漏填频道
+        rule(groups=["Directors"], role="vip"),
+    ]
+    fixed, stale, gone = core.drop_stale(rules, META)
+    assert (stale, gone) == ([rules[1], rules[2], rules[3], rules[5]], [])
+    assert [(item["role"], item["scope"], item["groups"]) for item in fixed] == [
+        ("ca", "r-fleet", []), ("", "", ["g-old"]), ("", "", []), ("", "", []), ("ca2", "r-wing", []), ("", "", []), ("vip", "", [])]
+    # 失效规则的权限组照给,马甲回落到其余命中规则,都没有时为 member
+    assert core.resolve(fixed, ["Old FC", "Directors"], "Member") == ("vip", None, ["g-old"])
+    assert core.resolve(fixed, ["Old FC", "Wing"], "Member") == ("ca2", "r-wing", ["g-old"])
+    assert core.resolve(fixed, ["Old FC"], "Member") == ("member", None, ["g-old"])
+
+
+def test_deleted_access_groups_are_dropped_from_rules():
+    rules = [
+        rule(groups=["Supers"], role="vip", rv_groups=["g-supers", "g-gone"]),
+        rule(states=["Member"], rv_groups=["g-gone", "g-also-gone"]),
+        rule(groups=["Wing"], role="ca", scope="r-wing", rv_groups=["g-old", "g-gone"]),  # 频道层级也不对
+    ]
+    fixed, stale, gone = core.drop_stale(rules, META)
+    assert (stale, gone) == ([rules[2]], ["g-gone", "g-also-gone"])
+    assert [(item["role"], item["scope"], item["groups"]) for item in fixed] == [
+        ("vip", "", ["g-supers"]), ("", "", []), ("", "", ["g-old"])]
+    # 只剩失效组的规则仍然「命中」,不影响准入(AA 的准入看 access_rallyvox 权限),只是不再带组
+    assert core.resolve(fixed, [], "Member") == ("member", None, [])
+    assert core.resolve(fixed, ["Supers", "Wing"], "Member") == ("vip", None, ["g-supers", "g-old"])
+
+
 @pytest.mark.django_db
 @override_settings(RALLYVOX_ROLE_MAP=[{"aa_states": ["Member"], "role": "member", "groups": ["g-static"]}])
 def test_rules_merge_local_settings_and_admin():

@@ -9,6 +9,7 @@ from aa_rallyvox import tasks
 from aa_rallyvox.models import RallyVoxUser
 
 from .conftest import API, member
+from .test_views import META
 
 pytestmark = pytest.mark.django_db
 
@@ -17,6 +18,16 @@ def linked(make_user, name, **kwargs):
     user = make_user(name, **kwargs)
     RallyVoxUser.objects.create(user=user, member_id=f"m-{name}", character_id=user.profile.main_character.character_id)
     return user
+
+
+def crowd(make_user, http, access_group, keep, gone):
+    """keep 名有权限的成员 + gone 名已失权的成员(都已关联);登记 sync-batch 与每个失权者的 DELETE。"""
+    for i in range(keep):
+        linked(make_user, f"Keep {i:03}")
+    for i in range(gone):
+        linked(make_user, f"Gone {i:03}").groups.remove(access_group)
+        http.delete(f"{API}/members/m-Gone {i:03}", json={"ok": True})
+    http.post(f"{API}/members/sync-batch", json=batch_ok)
 
 
 def batch_ok(request, context):
@@ -137,3 +148,94 @@ def test_preban_command_bans_blacklisted_characters(http, capsys):
     assert posts == [{"provider": "eve", "externalId": "9002", "name": "New Spy", "reason": "Alliance Auth blacklist"}]
     out = capsys.readouterr().out
     assert "Banned 1 characters; 1 were already" in out and "1 corporation / alliance entries" in out
+
+
+def test_removal_limit_is_twenty_percent_but_never_below_five():
+    assert [tasks.removal_limit(managed) for managed in (0, 1, 25, 26, 30, 500)] == [5, 5, 5, 6, 6, 100]
+    with override_settings(RALLYVOX_REMOVAL_GUARD=50):
+        assert tasks.removal_limit(30) == 15
+    with override_settings(RALLYVOX_REMOVAL_GUARD=0):
+        assert tasks.removal_limit(30) is None
+
+
+@pytest.mark.parametrize("value", [-1, 101, "20", 0.2])
+def test_removal_guard_setting_is_validated(value):
+    with override_settings(RALLYVOX_REMOVAL_GUARD=value), pytest.raises(ValueError):
+        tasks.removal_limit(30)
+
+
+def test_removal_guard_holds_everyone_who_lost_access(make_user, http, access_group, caplog):
+    """30 名已关联成员里 7 人失权(上限 max(5, ceil(30 × 20%)) = 6):这 7 人不降级、不移出、不删关联,其余 23 人照常同步。"""
+    crowd(make_user, http, access_group, keep=23, gone=7)
+    tasks.update_all_groups()
+    (batch,) = http.request_history
+    assert len(batch.json()["members"]) == 23 and {item["role"] for item in batch.json()["members"]} == {"member"}
+    assert RallyVoxUser.objects.count() == 30
+    assert "removal guard: 7 of 30 linked members would lose access in this run (limit 6)" in caplog.text
+
+
+def test_removals_up_to_the_limit_go_through(make_user, http, access_group):
+    crowd(make_user, http, access_group, keep=24, gone=6)
+    tasks.update_all_groups()
+    assert [call.method for call in http.request_history] == ["POST"] + ["DELETE"] * 6
+    assert RallyVoxUser.objects.count() == 24
+
+
+def test_small_communities_may_always_lose_five(make_user, http, access_group):
+    """只有 5 名已关联成员且全部失权:20% 只有 1 人,但下限是 5 人,照常移出。"""
+    crowd(make_user, http, access_group, keep=0, gone=5)
+    tasks.update_all_groups()
+    assert [call.method for call in http.request_history] == ["POST"] + ["DELETE"] * 5
+    assert not RallyVoxUser.objects.exists()
+
+
+@override_settings(RALLYVOX_KICK_ON_REVOKE="demote_guest")
+def test_removal_guard_also_holds_demotions(make_user, http, access_group):
+    crowd(make_user, http, access_group, keep=23, gone=7)
+    tasks.update_all_groups()
+    (batch,) = http.request_history
+    assert "guest" not in {item["role"] for item in batch.json()["members"]}
+    assert RallyVoxUser.objects.count() == 30
+
+
+@pytest.mark.parametrize("guard", [0, 50])
+def test_removal_guard_can_be_turned_off_or_loosened(make_user, http, access_group, guard):
+    crowd(make_user, http, access_group, keep=23, gone=7)
+    with override_settings(RALLYVOX_REMOVAL_GUARD=guard):
+        tasks.update_all_groups()
+    assert [call.method for call in http.request_history] == ["POST"] + ["DELETE"] * 7
+    assert RallyVoxUser.objects.count() == 23
+
+
+@override_settings(RALLYVOX_ROLE_MAP=[{"aa_groups": ["FC"], "role": "ca", "scope": "r-gone", "groups": ["g-supers"]},
+                                      {"aa_groups": ["Wing"], "role": "ca2", "scope": "r-wing"}])
+def test_stale_channel_mappings_are_skipped_in_full_sync(make_user, http, caplog):
+    """r-gone 已删除:那条规则只丢马甲、权限组照给,整批只取一次 /meta,其他人的有效映射不受影响。"""
+    linked(make_user, "Fc", groups=["FC"])
+    linked(make_user, "Wing", groups=["Wing"])
+    linked(make_user, "Both", groups=["FC", "Wing"])
+    http.get(f"{API}/meta", json=META)
+    http.post(f"{API}/members/sync-batch", json=batch_ok)
+    tasks.update_all_groups()
+    meta, batch = http.request_history
+    assert meta.method == "GET"
+    assert [(item["role"], item.get("scope"), item["groups"]) for item in batch.json()["members"]] == [
+        ("member", None, ["g-supers"]), ("ca2", "r-wing", []), ("ca2", "r-wing", ["g-supers"])]
+    assert caplog.text.count("ca → r-gone no longer matches a channel") == 1
+
+
+@override_settings(RALLYVOX_ROLE_MAP=[{"aa_groups": ["Supers"], "role": "vip", "groups": ["g-supers", "g-gone"]},
+                                      {"aa_groups": ["Old"], "groups": ["g-gone", "g-scouts"]}])
+def test_deleted_access_groups_are_left_out_in_full_sync(make_user, http, caplog):
+    """权限组 g-gone 已删除:全团同步整批 0 失败,各人只带还在的组,马甲照常;每个失效组只记一条警告。"""
+    linked(make_user, "Super", groups=["Supers"])
+    linked(make_user, "Oldie", groups=["Old"])
+    linked(make_user, "Both", groups=["Supers", "Old"])
+    http.get(f"{API}/meta", json=META)
+    http.post(f"{API}/members/sync-batch", json=batch_ok)
+    tasks.update_all_groups()
+    meta, batch = http.request_history
+    assert meta.method == "GET"
+    assert [(item["role"], item["groups"]) for item in batch.json()["members"]] == [
+        ("vip", ["g-supers"]), ("member", ["g-scouts"]), ("vip", ["g-supers", "g-scouts"])]
+    assert caplog.text.count("refers to access group g-gone, which no longer exists") == 1
