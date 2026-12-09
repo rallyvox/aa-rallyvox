@@ -13,12 +13,14 @@ An [Alliance Auth](https://gitlab.com/allianceauth/allianceauth) 4.x / 5.x servi
 
 ## Status: beta
 
-aa-rallyvox is in beta. What has been tested:
+aa-rallyvox is in beta and open to community testing. What has been tested:
 
-- unit tests on Alliance Auth 4.11 and 5.7 (activation, batched sync, role and group mapping, kick / demote / ban, blacklist, reports, admin form);
-- an end-to-end run against a real RallyVox 0.5.4 server: activation and sign-in, roll call, batched sync, kick, blacklist ban and pre-ban, protected roles.
+- unit tests on Alliance Auth 4.11 and 5.7 (activation, batched sync, role and group mapping, kick / demote / ban, blacklist, reports, admin form, the 20 % removal guard and the automatic filtering of stale channel and access group mappings);
+- end-to-end runs on both Alliance Auth versions against real RallyVox v0.7.0 and v0.8.x servers: activation and sign-in, roll call, batched sync, kick, blacklist ban and pre-ban, protected roles, 128-character nicknames and the `{alias}` alias.
 
 Not fully tested yet: installing on a production Alliance Auth site (including Docker), the scheduled sync under real load, and the pages in every AA theme. If something does not work, please [open an issue](https://github.com/rallyvox/aa-rallyvox/issues) with your Alliance Auth version and the error from the `extensions` log. Reported problems are fixed first.
+
+**Looking for a first live site.** Unit tests and end-to-end runs against RallyVox are in place; what is still missing is a real Alliance Auth site. If you run one and would like to try the plugin, [open an issue](https://github.com/rallyvox/aa-rallyvox/issues): the author helps you configure it one-on-one, and the problems you find are fixed first. The package goes to PyPI once it has been validated on a live site.
 
 ## Requirements
 
@@ -26,8 +28,10 @@ Not fully tested yet: installing on a production Alliance Auth site (including D
 | --- | --- |
 | Alliance Auth | 4.x or 5.x (tested on 4.11.0 and 5.7.0) |
 | Python | 3.10 or newer (Alliance Auth 5 itself needs 3.12+) |
-| RallyVox | 0.5.4 or newer |
+| RallyVox | 0.7.0 or newer |
 | allianceauth-blacklist (optional) | 0.1.x on AA 4, 0.2.x on AA 5 |
+
+On the RallyVox side, basic sync works from 0.5.4, 128-character nicknames and `{alias}` need 0.6.1 or newer, and the full external-management safeguards (locked external identities and nicknames, automatic re-linking of orphaned accounts) need 0.7.0 or newer.
 
 ## 1. Create a bot token in RallyVox
 

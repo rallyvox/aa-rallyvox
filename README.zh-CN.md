@@ -13,12 +13,14 @@
 
 ## 当前状态:Beta
 
-aa-rallyvox 处于 Beta 阶段。已经测试过的:
+aa-rallyvox 处于 Beta 阶段,社区试用中。已经测试过的:
 
-- Alliance Auth 4.11 与 5.7 上的单元测试(激活、分批同步、马甲与权限组映射、踢出 / 降级 / 拉黑、黑名单、报表、后台表单);
-- 对真实 RallyVox 0.5.4 服务端的端到端联调:激活与登录、频道点名、分批同步、踢出、黑名单拉黑与预拉黑、受保护身份。
+- Alliance Auth 4.11 与 5.7 上的单元测试(激活、分批同步、马甲与权限组映射、踢出 / 降级 / 拉黑、黑名单、报表、后台表单、20% 移出熔断与失效频道 / 权限组映射自动过滤);
+- 两个 AA 版本分别对真实 RallyVox v0.7.0 与 v0.8.x 服务端的端到端联调:激活与登录、频道点名、分批同步、踢出、黑名单拉黑与预拉黑、受保护身份、128 字昵称与 `{alias}` 外号。
 
 还没有完整测试的:在正式运行的 Alliance Auth 站点上安装(含 Docker 部署)、真实负载下的定时同步、各个 AA 主题下的页面显示。遇到问题请[提交 Issue](https://github.com/rallyvox/aa-rallyvox/issues),附上 Alliance Auth 版本和 `extensions` 日志里的报错,我们会优先修复。
+
+**招募首个实站试用。** 单元测试与服务端联调已经齐备,还缺一个真实运行的 Alliance Auth 站点。如果你在维护 AA 站点并愿意试用,请[开 Issue](https://github.com/rallyvox/aa-rallyvox/issues) 联系:作者一对一协助配置,发现的问题优先修复。实站验证通过后再上架 PyPI。
 
 ## 环境要求
 
@@ -26,8 +28,10 @@ aa-rallyvox 处于 Beta 阶段。已经测试过的:
 | --- | --- |
 | Alliance Auth | 4.x 或 5.x(在 4.11.0 与 5.7.0 上测试) |
 | Python | 3.10 及以上(Alliance Auth 5 本身要求 3.12 及以上) |
-| RallyVox | 0.5.4 及以上 |
+| RallyVox | 0.7.0 及以上 |
 | allianceauth-blacklist(可选) | AA 4 用 0.1.x,AA 5 用 0.2.x |
+
+RallyVox 一侧:基础同步 0.5.4 起即可用,128 字昵称与 `{alias}` 外号需要 0.6.1 及以上,完整的外部接管保护(锁定外部身份与昵称、孤儿账号自动接回)需要 0.7.0 及以上。
 
 ## 1. 在 RallyVox 创建外部接口令牌
 
